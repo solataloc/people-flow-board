@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人员流动看板 · Northlight Medical</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#15181e; --ink2:#46505f; --ink3:#667080;
+    --line:#e6e8ee; --line2:#d5d9e2;
+    --join:#1d9e75; --join-bg:#e1f5ee;
+    --leave:#d85a30; --leave-bg:#faebe8;
+    --promote:#378add; --promote-bg:#e6f1fb;
+    --transfer:#888780; --transfer-bg:#f1efe8;
+    --warn:#d4537e; --warn-bg:#fbeaf0;
+    --brand:#0c447c; --blue:#378add;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.65;padding:24px 16px;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+  .wrap{max-width:1000px;margin:0 auto}
+  header{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:16px}
+  header h1{font-size:19px;font-weight:650;margin-bottom:4px}
+  header .meta{font-size:13px;color:var(--ink2)}
+  .badge{display:inline-block;background:#e1f5ee;color:#0f6e56;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;margin-left:8px;vertical-align:2px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:16px}
+  .sec-title{font-size:14px;font-weight:600;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+  .sec-title .hint{font-size:11px;color:var(--ink3);font-weight:400}
+  .mod-tag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--blue);padding:1px 8px;border-radius:4px;margin-right:6px}
+
+  /* 快照卡片 */
+  .snap-total{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}
+  .snap-total .num{font-size:40px;font-weight:700;color:var(--brand);line-height:1}
+  .snap-total .lbl{font-size:13px;color:var(--ink3)}
+  .dept-bars{display:flex;flex-direction:column;gap:8px}
+  .db-row{display:flex;align-items:center;gap:10px;font-size:14px}
+  .db-name{width:150px;flex:none;color:var(--ink2)}
+  .db-bar{flex:1;height:14px;background:var(--bg);border-radius:3px;overflow:hidden}
+  .db-bar i{display:block;height:100%;border-radius:3px}
+  .db-num{width:110px;flex:none;text-align:right;color:var(--ink)}
+  .db-num em{font-style:normal;color:var(--ink3);font-size:11px;margin-left:4px}
+
+  .chart-box{height:300px;margin-bottom:8px}
+  .chart-note{font-size:12px;color:var(--ink2);line-height:1.65;margin-top:4px}
+  .chart-meta{font-size:12px;color:var(--ink2);line-height:1.8;margin-top:6px;padding:8px 10px;background:#fafbfc;border-left:3px solid var(--line2);border-radius:4px}
+  .chart-meta b{color:var(--ink);font-weight:600}
+  .chart-meta .src{color:var(--brand)}
+  .chart-meta .algo{color:#b8860b}
+  .chart-meta .chk{color:#0f6e56}
+  .src-links{font-size:12px;color:var(--ink2);margin-top:12px;padding-top:8px;border-top:1px dashed var(--line);line-height:2.2}
+  .src-links a{color:var(--brand);text-decoration:none;margin-right:12px;white-space:nowrap}
+  .src-links a:hover{text-decoration:underline}
+  .src-links .src-title{color:var(--ink2);font-weight:600}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:720px){.grid2{grid-template-columns:1fr}}
+
+  /* 整体结论 */
+  .conclusion{background:linear-gradient(180deg,#f7f9fc,#fff);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:18px 22px}
+  .conclusion h3{font-size:14px;font-weight:600;color:var(--brand);margin-bottom:12px}
+  .concl-item{display:flex;gap:10px;margin-bottom:10px;font-size:13px;line-height:1.7}
+  .concl-item .no{flex:none;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .concl-item .txt{color:var(--ink2)}
+  .concl-item .txt b{color:var(--ink)}
+  .concl-item .txt .hi{color:#d4537e;font-weight:600}
+
+  /* 经营投入盘（人效指标） */
+  .eff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .eff-hero{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#eef4ff,#fbfbfd);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .eff-hero .lbl{font-size:12px;color:var(--ink3)}
+  .eff-hero .val{font-size:28px;font-weight:700;color:var(--brand);margin-top:2px}
+  .eff-hero .val .unit{font-size:14px;font-weight:600;color:var(--ink2);margin-left:2px}
+  .eff-hero .formula{font-size:12px;color:var(--ink2);margin-top:4px}
+  .eff-card{background:#fbfbfd;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .eff-card h4{font-size:14px;font-weight:600;margin-bottom:10px;color:var(--brand)}
+  .eff-row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .eff-row:last-child{border-bottom:none}
+  .eff-row .k{color:var(--ink2)}
+  .eff-row .v{font-weight:600;color:var(--ink);text-align:right}
+  .eff-row .v.est{color:#b8860b}
+  .eff-note{font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.7}
+  @media(max-width:720px){.eff-grid{grid-template-columns:1fr}}
+
+  /* 招聘活跃度 */
+  .jobs-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .jkpi{background:#fbfbfd;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .jkpi .lbl{font-size:12px;color:var(--ink3)}
+  .jkpi .val{font-size:22px;font-weight:700;margin-top:2px}
+  .jkpi .sub{font-size:11px;color:var(--ink3);margin-top:2px}
+  .jkpi.hot .val{color:#d4537e}
+  .jobs-rd{padding:16px;background:#fff7ed;border:1px solid #f0d9b0;border-radius:10px;margin-bottom:8px}
+  .jobs-rd .rd-num{font-size:32px;font-weight:700;color:#d4537e}
+  .jobs-rd .rd-lbl{font-size:12px;color:var(--ink2);margin-top:4px}
+  .jobs-flow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:12px}
+  .jf{background:#fbfbfd;border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
+  .jf .v{font-size:18px;font-weight:700}
+  .jf .v.up{color:var(--join)}.jf .v.down{color:var(--leave)}
+  .jf .l{font-size:11px;color:var(--ink3);margin-top:2px}
+  .jobs-cross{margin-top:12px;font-size:12px;color:var(--ink2);line-height:1.8;padding:10px 12px;background:#fafbfc;border-radius:8px}
+  .jobs-cross b{color:var(--ink)}
+  @media(max-width:720px){.jobs-kpis,.jobs-flow{grid-template-columns:repeat(2,1fr)}}
+
+  /* 时间线（沿用） */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+  .chip{font-size:12px;padding:4px 12px;border-radius:999px;border:1px solid var(--line2);background:#fff;color:var(--ink2);cursor:pointer;user-select:none;transition:all .15s}
+  .chip:hover{border-color:var(--brand);color:var(--brand)}
+  .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .tl{position:relative;padding-left:22px}
+  .tl::before{content:"";position:absolute;left:7px;top:4px;bottom:4px;width:2px;background:var(--line2)}
+  .ev{position:relative;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff;cursor:pointer}
+  .ev::before{content:"";position:absolute;left:-19px;top:14px;width:10px;height:10px;border-radius:50%;background:#fff;border:3px solid var(--ink3)}
+  .ev.t-join::before{border-color:var(--join)}.ev.t-leave::before{border-color:var(--leave)}
+  .ev.t-promote::before{border-color:var(--promote)}.ev.t-transfer::before{border-color:var(--transfer)}
+  .ev .row1{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  .ev .date{font-size:12px;color:var(--ink3);font-weight:600}
+  .tag{font-size:11px;font-weight:700;padding:1px 8px;border-radius:4px}
+  .tag.t-join{background:var(--join-bg);color:var(--join)}.tag.t-leave{background:var(--leave-bg);color:var(--leave)}
+  .tag.t-promote{background:var(--promote-bg);color:var(--promote)}.tag.t-transfer{background:var(--transfer-bg);color:var(--transfer)}
+  .tag.warn{background:var(--warn-bg);color:var(--warn)}
+  .ev .title{font-size:14px;font-weight:600;margin-top:4px}
+  .ev .desc{font-size:12px;color:var(--ink2);margin-top:2px}
+  .ev .foot{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .src{font-size:11px;color:var(--ink3);background:var(--bg);padding:1px 8px;border-radius:4px}
+  a.src{text-decoration:none;color:var(--brand);background:#eef3ff}
+  a.src:hover{text-decoration:underline}
+  .conf{font-size:11px;font-weight:600;color:var(--ink2)}
+  .st{font-size:11px;font-weight:600;padding:1px 8px;border-radius:4px;margin-left:auto}
+  .st.auto{background:var(--bg);color:var(--ink3)}.st.review{background:#fff3cd;color:#8a6d1a}
+  .st.confirmed{background:var(--join-bg);color:var(--join)}.st.rejected{background:var(--leave-bg);color:var(--leave)}
+  .ev-detail{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2);font-size:12px;color:var(--ink2)}
+  .ev.open .ev-detail{display:block}
+  .ev-detail .row{margin-bottom:6px}
+  .ev-detail .k{color:var(--ink3);margin-right:6px}
+  .btn{font-size:11px;padding:3px 10px;border-radius:6px;border:1px solid var(--line2);background:#fff;color:var(--ink2);cursor:pointer;margin-right:6px}
+  .btn.ok:hover{border-color:var(--join);color:var(--join)}
+  .btn.danger:hover{border-color:var(--leave);color:var(--leave)}
+  .empty{text-align:center;color:var(--ink3);padding:30px 0;font-size:13px}
+  footer{margin-top:8px;font-size:11px;color:var(--ink3);text-align:center;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>人员流动看板 · Northlight Medical<span class="badge">合成示例数据</span></h1>
+    <div class="meta" id="dataMeta">数据加载中…</div>
+  </header>
+
+  <!-- 模块1 人员信息（快照） -->
+  <div class="card">
+    <div class="sec-title"><span><span class="mod-tag">1</span>人员信息（快照）</span><span class="hint" id="snapDate"></span></div>
+    <div class="snap-total"><span class="num" id="snapTotal">—</span><span class="lbl">全球员工总数</span></div>
+    <div class="dept-bars" id="snapDepts"></div>
+    <div class="chart-note" id="snapNote"></div>
+  </div>
+
+  <!-- 模块2 人员年度走势 -->
+  <div class="card">
+    <div class="sec-title"><span><span class="mod-tag">2</span>人员年度走势</span><span class="hint">2020–2026 · 示例口径</span></div>
+    <div class="grid2">
+      <div>
+        <div class="chart-box" id="chartTotal"></div>
+        <div class="chart-meta"><b>员工总数</b> · <span class="src">来源：示例披露文件（FY2020–FY2026）</span> · <span class="algo">算法：确证</span>（公司直接披露，无推算）</div>
+      </div>
+      <div>
+        <div class="chart-box" id="chartDept"></div>
+        <div class="chart-meta"><b>分部门堆叠</b> · <span class="src">来源：示例披露文件（分部门口径）</span> · <span class="algo">算法：确证</span> · <span class="chk">校验：每年 5 部门加总 = 员工总数 ✓</span></div>
+      </div>
+    </div>
+    <div class="src-links" id="m2src"></div>
+  </div>
+
+  <!-- 模块3 研发人员及年度走势 -->
+  <div class="card">
+    <div class="sec-title"><span><span class="mod-tag">3</span>研发人员及年度走势</span><span class="hint">2019–2025</span></div>
+    <div class="grid2">
+      <div>
+        <div class="chart-box" id="chartRd"></div>
+        <div class="chart-meta"><b>研发人数</b>：<span class="src">示例披露文件（部门口径）</span>（<span class="algo">确证</span>）<br><b>研发占比%</b>：<span class="algo">算法 = 研发人数 ÷ 员工总数 × 100%</span>（<span class="algo">推导</span>，分子分母均确证）</div>
+      </div>
+      <div>
+        <div class="chart-box" id="chartRdExp"></div>
+        <div class="chart-meta"><b>研发费用 $M</b> · <span class="src">来源：示例披露文件（损益表口径）</span> · <span class="algo">算法：确证</span>（直接披露）</div>
+      </div>
+    </div>
+    <div class="chart-note" id="rdNote" style="margin-top:10px"></div>
+    <div class="src-links" id="m3src"></div>
+  </div>
+
+  <!-- 整体结论 -->
+  <div class="card conclusion">
+    <h3>整体结论</h3>
+    <div class="concl-item"><span class="no">1</span><span class="txt"><b>销售驱动型扩张</b>：员工总数 7 年增长 2.6 倍（251→660），销售团队是绝对主体（FY2025 达 440 人 / 66.7%）。</span></div>
+    <div class="concl-item"><span class="no">2</span><span class="txt"><b>研发强度偏低且停滞</b>：研发部门人数 17→39（部门口径，+2.3 倍），但占比长期在 <span class="hi">5.5%–7.0% 窄幅波动</span>；研发费用 2023 年后卡死 $13M，与员工扩张（FY2025 +10%）明显脱节。</span></div>
+    <div class="concl-item"><span class="no">3</span><span class="txt"><b>核心差异</b>：销售 vs 研发 ≈ <span class="hi">11:1</span>（440:39，部门口径），技术壁垒高度依赖 40 人上下的核心研发团队（研发章节披露 42 人），存在单点依赖风险。</span></div>
+    <div class="concl-item"><span class="no">4</span><span class="txt"><b>治理波动大于业务扩张</b>：FY2025–FY2026 主席、CFO 相继更替，叠加私有化博弈，管理层稳定性弱于营收盘。</span></div>
+  </div>
+
+  <!-- 经营投入盘 -->
+  <div class="card">
+    <div class="sec-title"><span><span class="mod-tag">投入</span>经营投入盘（研发/销售费用 · 人员估算 · 人均产值）</span><span class="hint">2026 · 示例披露 + 电话会</span></div>
+    <div class="eff-grid" id="effGrid"></div>
+    <div class="src-links" id="effSrc"></div>
+  </div>
+
+  <!-- 模块4 人员流动动态 -->
+  <div class="card">
+    <div class="sec-title"><span><span class="mod-tag">4</span>人员流动动态（高管变动）</span><span class="hint" id="countHint"></span></div>
+    <div class="filters" id="filterBox"></div>
+    <div class="tl" id="tlBox"></div>
+    <div class="empty" id="emptyBox" style="display:none">当前筛选条件下无事件</div>
+  </div>
+
+  <!-- 模块5 招聘活跃度（多平台聚合） -->
+  <div class="card">
+    <div class="sec-title"><span><span class="mod-tag">5</span>招聘活跃度（多平台聚合）</span><span class="hint" id="jobsDate"></span></div>
+    <div class="jobs-kpis" id="jobsKpis"></div>
+    <div class="grid2" style="margin-top:12px">
+      <div><div class="chart-box" id="chartJobs" style="height:240px"></div><div class="chart-meta"><b>招聘岗位历史序列</b> · <span class="src">来源：示例劳动力数据源</span> · <span class="algo">算法：确证</span>（2022 为反推）</div></div>
+      <div>
+        <div class="jobs-rd" id="jobsRd"></div>
+        <div class="chart-meta"><b>研发/工程岗监控</b> · <span class="algo">核心信号：从 0 → 非 0 即研发扩张</span></div>
+      </div>
+    </div>
+    <div class="jobs-flow" id="jobsFlow"></div>
+    <div class="jobs-cross" id="jobsCross"></div>
+    <div class="src-links" id="jobsSrc"></div>
+  </div>
+
+  <footer>
+    数据来源：合成披露样例 · 确证与推导严格区分<br>
+    本页仅供情报监控与信息整理，不构成任何投资或人事建议。
+  </footer>
+</div>
+
+<script src="data/personnel_data.js"></script>
+<script src="data/jobs_data.js"></script>
+<script>
+/* ============ 数据定义 ============ */
+const EV_TYPES = {
+  join:     {label:'入职', color:'#1d9e75'},
+  leave:    {label:'离职', color:'#d85a30'},
+  promote:  {label:'晋升', color:'#378add'},
+  transfer: {label:'调岗', color:'#888780'}
+};
+const DEPT_COLORS = {
+  sales:'#378add', mfg:'#1d9e75', finance:'#ba7517', rd:'#d4537e', executive:'#888780'
+};
+const DEPT_NAMES = {
+  sales:'销售和市场', mfg:'制造/供应链', finance:'财务/IT/行政', rd:'研发', executive:'执行团队'
+};
+
+let P = null;          // PERSONNEL_DATA
+let events = [];
+const STORE_KEY = 'pf_status_v1';
+let filter = { type:'all', window:'all' };
+const ST_LABEL = {auto:'自动入库', review:'待核实', confirmed:'已核实', rejected:'错误数据'};
+
+function seriesOf(level){ return level ? level[0] : ''; }
+function confLabel(c){ return c>=0.8?'高置信':(c>=0.6?'中置信':'低置信'); }
+
+/* ============ 加载 ============ */
+function load(){
+  P = window.PERSONNEL_DATA;
+  if(!P){ showNoData(); return; }
+  // meta
+  document.getElementById('dataMeta').textContent =
+    P.meta.company + ' · ' + P.meta.source + ' · 生成 ' + P.meta.generated.slice(0,16);
+  // 事件
+  let statusMap = {};
+  try{ statusMap = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); }catch(e){}
+  events = (P.events || []).map(e => ({ ...e, status: statusMap[e.id] || 'auto' }));
+  renderSnapshot();
+  renderTrends();
+  renderFilters();
+  renderTimeline();
+  renderJobs();
+  renderEfficiency();
+  bindEvents();
+}
+function showNoData(){
+  document.getElementById('dataMeta').textContent = '未检测到 personnel_data.js';
+}
+
+/* ============ 模块1 快照 ============ */
+function renderSnapshot(){
+  const s = P.snapshot;
+  if(!s){ return; }
+  document.getElementById('snapDate').textContent = '截至 ' + s.as_of;
+  document.getElementById('snapTotal').textContent = (s.total||0).toLocaleString();
+  const box = document.getElementById('snapDepts');
+  const max = Math.max(...(s.departments||[]).map(d=>d.count), 1);
+  box.innerHTML = (s.departments||[]).map((d,i) => {
+    const color = Object.values(DEPT_COLORS)[i % 5];
+    const w = Math.round(d.count / max * 100);
+    return `<div class="db-row">
+      <span class="db-name">${d.name}</span>
+      <span class="db-bar"><i style="width:${w}%;background:${color}"></i></span>
+      <span class="db-num">${d.count}<em>${d.pct}%</em></span>
+    </div>`;
+  }).join('');
+  const link = s.source_url
+    ? `<a href="${s.source_url}" target="_blank" rel="noopener">示例披露 ${s.as_of} ↗</a>`
+    : '';
+  document.getElementById('snapNote').innerHTML =
+    (s.note || '') + ' · 溯源：' + (link || '无链接');
+}
+
+/* ============ 模块2/3 图表 ============ */
+function renderTrends(){
+  const ht = P.headcount_trend || [];
+  const years = ht.map(r => String(r.year));
+  const totals = ht.map(r => r.total);
+
+  // 员工总数柱状图
+  mkChart('chartTotal', {
+    tooltip:{trigger:'axis', valueFormatter: v => v + ' 人'},
+    grid:{left:50,right:20,top:34,bottom:28},
+    xAxis:{type:'category',data:years},
+    yAxis:{type:'value',name:'人数',nameGap:8},
+    series:[{name:'员工总数',type:'bar',data:totals,itemStyle:{color:'#378add'},barMaxWidth:32,
+      label:{show:true,position:'top',fontSize:12,fontWeight:600}}]
+  });
+
+  // 部门堆叠柱状图
+  const deptKeys = ['sales','mfg','finance','rd','executive'];
+  mkChart('chartDept', {
+    tooltip:{trigger:'axis', valueFormatter: v => v + ' 人'},
+    legend:{top:0,itemWidth:10,itemHeight:10,textStyle:{fontSize:11},type:'scroll'},
+    grid:{left:50,right:20,top:50,bottom:28},
+    xAxis:{type:'category',data:years},
+    yAxis:{type:'value',name:'人数',nameGap:8},
+    series: deptKeys.map(k => ({
+      name: DEPT_NAMES[k], type:'bar', stack:'total', barMaxWidth:36,
+      itemStyle:{color:DEPT_COLORS[k]},
+      data: ht.map(r => (r.departments && r.departments[k]) || 0)
+    }))
+  });
+
+  // 研发人数 + 占比双轴
+  const rd = P.rd || {};
+  const rdYears = (rd.headcount_trend||[]).map(r=>String(r.year));
+  const rdCounts = (rd.headcount_trend||[]).map(r=>r.count);
+  const rdRatios = (rd.ratio_trend||[]).map(r=>r.ratio);
+  mkChart('chartRd', {
+    tooltip:{trigger:'axis', formatter: function(params){
+      let s = params[0].axisValue + '<br>';
+      params.forEach(p => {
+        const unit = p.seriesName === '研发人数' ? ' 人' : '%';
+        s += p.marker + ' ' + p.seriesName + '：' + p.value + unit + '<br>';
+      });
+      return s;
+    }},
+    legend:{top:0,itemWidth:10,itemHeight:10,textStyle:{fontSize:11}},
+    grid:{left:44,right:44,top:48,bottom:28},
+    xAxis:{type:'category',data:rdYears},
+    yAxis:[{type:'value',name:'人数',nameGap:8},{type:'value',name:'占比%',min:0,max:12,nameGap:8}],
+    series:[
+      {name:'研发人数',type:'bar',data:rdCounts,itemStyle:{color:'#d4537e'},barMaxWidth:28,
+       label:{show:true,position:'top',fontSize:12,fontWeight:600}},
+      {name:'研发占比%',type:'line',yAxisIndex:1,data:rdRatios,itemStyle:{color:'#888780'},
+       lineStyle:{width:2}}
+    ]
+  });
+
+  // 研发费用
+  const expYears = (rd.expense_trend||[]).map(r=>String(r.year));
+  const expVals = (rd.expense_trend||[]).map(r=>r.expense);
+  mkChart('chartRdExp', {
+    tooltip:{trigger:'axis', valueFormatter: v => '$' + v + 'M'},
+    grid:{left:50,right:20,top:34,bottom:28},
+    xAxis:{type:'category',data:expYears},
+    yAxis:{type:'value',name:'$M',nameGap:8},
+    series:[{name:'研发费用',type:'line',data:expVals,itemStyle:{color:'#1d9e75'},areaStyle:{opacity:0.15},
+      lineStyle:{width:2},label:{show:true,position:'top',fontSize:12,fontWeight:600}}]
+  });
+
+  const rdNoteEl = document.getElementById('rdNote');
+  if(rdNoteEl && rd.note){ rdNoteEl.textContent = '说明：' + rd.note; }
+
+  renderSrcLinks();
+}
+
+/* 溯源链接：历年示例披露文件，可点开 */
+function renderSrcLinks(){
+  const ht = P.headcount_trend || [];
+  const links = ht.filter(r => r.source_url).map(r =>
+    `<a href="${r.source_url}" target="_blank" rel="noopener">FY${r.year} ↗</a>`
+  ).join('');
+  const html = links
+    ? `<span class="src-title">历年示例披露溯源：</span>${links}`
+    : '';
+  const m2 = document.getElementById('m2src');
+  const m3 = document.getElementById('m3src');
+  if(m2) m2.innerHTML = html;
+  if(m3) m3.innerHTML = html;
+}
+
+/* ============ 模块5 招聘活跃度 ============ */
+function renderJobs(){
+  const J = window.JOBS_DATA;
+  if(!J) return;
+  const dateEl = document.getElementById('jobsDate');
+  if(dateEl) dateEl.textContent = '截至 ' + J.current.as_of + ' · ' + J.sources.length + ' 个数据源';
+
+  // KPI 卡
+  const trend = J.job_postings_trend || [];
+  const latest = trend[trend.length - 1];
+  const prev = trend[trend.length - 2];
+  const delta = latest && prev ? (latest.count - prev.count) : 0;
+  const kpis = [
+    {lbl:'当前在招岗位', val: J.current.total, sub:'多平台聚合', hot:false},
+    {lbl:'岗位同比变化', val: (delta>0?'+':'')+delta, sub: prev?('较 '+prev.year+' 年'):'', hot:delta>0},
+    {lbl:'研发/工程岗', val: J.current.rd_jobs, sub:'当前在招', hot:true},
+    {lbl:'6个月净增', val: (J.employee_flow.net_6m>0?'+':'')+J.employee_flow.net_6m, sub:'入职 '+J.employee_flow.hired_6m+' / 离职 '+J.employee_flow.departed_6m, hot:false}
+  ];
+  const kpiBox = document.getElementById('jobsKpis');
+  if(kpiBox) kpiBox.innerHTML = kpis.map(k =>
+    `<div class="jkpi${k.hot?' hot':''}"><div class="lbl">${k.lbl}</div><div class="val">${k.val}</div><div class="sub">${k.sub}</div></div>`
+  ).join('');
+
+  // 岗位历史趋势图
+  const years = trend.map(r => String(r.year));
+  const counts = trend.map(r => r.count);
+  mkChart('chartJobs', {
+    tooltip:{trigger:'axis', valueFormatter: v => v + ' 个'},
+    grid:{left:50,right:20,top:34,bottom:28},
+    xAxis:{type:'category',data:years},
+    yAxis:{type:'value',name:'岗位数',nameGap:8},
+    series:[{name:'招聘岗位',type:'bar',data:counts,itemStyle:{color:'#ba7517'},barMaxWidth:36,
+      label:{show:true,position:'top',fontSize:13,fontWeight:600}}]
+  });
+
+  // 研发岗监控
+  const rdBox = document.getElementById('jobsRd');
+  if(rdBox) rdBox.innerHTML = `
+    <div class="rd-num">${J.current.rd_jobs}</div>
+    <div class="rd-lbl">当前研发/工程岗在招数量<br>${J.current.rd_jobs_note || ''}</div>`;
+
+  // 人员流动
+  const flowBox = document.getElementById('jobsFlow');
+  if(flowBox){
+    const f = J.employee_flow;
+    flowBox.innerHTML = `
+      <div class="jf"><div class="v up">+${f.hired_6m}</div><div class="l">6个月入职</div></div>
+      <div class="jf"><div class="v down">-${f.departed_6m}</div><div class="l">6个月离职</div></div>
+      <div class="jf"><div class="v ${f.net_6m>=0?'up':'down'}">${f.net_6m>=0?'+':''}${f.net_6m}</div><div class="l">净增</div></div>`;
+  }
+
+  // 员工数多源对照
+  const crossBox = document.getElementById('jobsCross');
+  if(crossBox){
+    const items = (J.employee_count_cross || []).map(c =>
+      `<b>${c.source}</b> ${c.count} 人（${c.year}）`).join('　·　');
+    crossBox.innerHTML = '员工数多源对照：' + items;
+  }
+
+  // 数据源链接
+  const srcBox = document.getElementById('jobsSrc');
+  if(srcBox){
+    const links = (J.sources || []).map(s =>
+      `<a href="${s.url}" target="_blank" rel="noopener">${s.name} ↗</a>`).join('');
+    srcBox.innerHTML = `<span class="src-title">招聘数据源：</span>${links}`;
+  }
+}
+
+/* ============ 经营投入盘（人效指标） ============ */
+function renderEfficiency(){
+  const E = P.efficiency;
+  if(!E) return;
+  const gridBox = document.getElementById('effGrid');
+  if(gridBox){
+    const rd = E.rd_headcount, s = E.sales, pcr = E.per_capita_revenue;
+    gridBox.innerHTML = `
+      <div class="eff-hero">
+        <div>
+          <div class="lbl">公司人均产值</div>
+          <div class="val">$${pcr.value_k}K<span class="unit">/人</span></div>
+          <div class="formula">${pcr.note}</div>
+        </div>
+      </div>
+      <div class="eff-card">
+        <h4>研发人员情况（两个口径）</h4>
+        <div class="eff-row"><span class="k">确证（研发章节直接披露）</span><span class="v">${rd.confirmed} 人（${rd.confirmed_year}）</span></div>
+        <div class="eff-row"><span class="k">口径对照（员工分布表）</span><span class="v">${rd.alt_headcount} 人</span></div>
+        <div class="eff-note">${rd.confirmed_note}；${rd.alt_note}</div>
+      </div>
+      <div class="eff-card">
+        <h4>研发费用及研发人员</h4>
+        <div class="eff-row"><span class="k">研发费用</span><span class="v">$${E.rd_expense.expense_m}M（占营收 ${E.rd_expense.pct_revenue}%）</span></div>
+        <div class="eff-row"><span class="k">研发人员（确证）</span><span class="v">${rd.confirmed} 人</span></div>
+      </div>
+      <div class="eff-card">
+        <h4>销售费用及销售人员（估算）</h4>
+        <div class="eff-row"><span class="k">销售费用</span><span class="v">$${s.expense_m}M（占营收 ${s.pct_revenue}%）</span></div>
+        <div class="eff-row"><span class="k">销售人员（估算）</span><span class="v est">${s.headcount_estimated} 人 = ${s.ratio_pct}% × ${pcr.total_headcount}</span></div>
+        <div class="eff-note">${s.estimated_note}；确证 ${s.headcount_confirmed} 人（${s.headcount_confirmed_note}）</div>
+      </div>`;
+  }
+  const srcBox = document.getElementById('effSrc');
+  if(srcBox){
+    srcBox.innerHTML = `<span class="src-title">数据来源：</span>${E.source}`;
+  }
+}
+
+function mkChart(id, option){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(window.echarts){
+    const chart = echarts.init(el, null, {devicePixelRatio: 2});
+    option.textStyle = Object.assign({fontFamily:'-apple-system,"Segoe UI","Microsoft YaHei",sans-serif'}, option.textStyle);
+    chart.setOption(option);
+    window.addEventListener('resize', () => chart.resize());
+  } else {
+    el.innerHTML = '<p style="color:#667080;text-align:center;padding:44px 0;font-size:13px">图表库加载失败（ECharts 需联网加载），请检查网络后刷新。</p>';
+  }
+}
+
+/* ============ 模块4 时间线 ============ */
+function renderFilters(){
+  const fb = document.getElementById('filterBox');
+  const typeChips = [{k:'all',label:'全部类型'},...Object.entries(EV_TYPES).map(([k,v])=>({k,label:v.label}))]
+    .map(c => `<span class="chip${filter.type===c.k?' on':''}" data-group="type" data-key="${c.k}">${c.label}</span>`).join('');
+  const winChips = [{k:'all',label:'全部'},{k:'1y',label:'近1年'},{k:'2y',label:'近2年'}]
+    .map(c => `<span class="chip${filter.window===c.k?' on':''}" data-group="window" data-key="${c.k}">${c.label}</span>`).join('');
+  fb.innerHTML = `<span style="font-size:12px;color:var(--ink3)">类型</span>${typeChips}<span style="font-size:12px;color:var(--ink3);margin-left:8px">时间</span>${winChips}`;
+}
+function filteredEvents(){
+  return events.filter(e => {
+    if(filter.type !== 'all' && e.type !== filter.type) return false;
+    if(filter.window !== 'all'){
+      const y = parseInt(e.date.slice(0,4));
+      const now = 2026;
+      if(filter.window === '1y' && now - y > 1) return false;
+      if(filter.window === '2y' && now - y > 2) return false;
+    }
+    return true;
+  });
+}
+function renderTimeline(){
+  const list = filteredEvents().sort((a,b)=>b.date.localeCompare(a.date));
+  const tl = document.getElementById('tlBox');
+  const empty = document.getElementById('emptyBox');
+  document.getElementById('countHint').textContent = `共 ${list.length} 条`;
+  if(list.length === 0){ tl.innerHTML=''; empty.style.display='block'; return; }
+  empty.style.display='none';
+  tl.innerHTML = list.map(e => {
+    const t = EV_TYPES[e.type] || EV_TYPES.join;
+    const warnTag = e.highlight ? '<span class="tag warn">重点关注</span>' : '';
+    const srcList = (e.sources || []).map(s =>
+      e.source_url ? `<a class="src" href="${e.source_url}" target="_blank" rel="noopener">${s} ↗</a>` : `<span class="src">${s}</span>`
+    ).join('');
+    const actLabel = e.type==='promote'?'晋升':(e.type==='transfer'?'调岗':(e.type==='join'?'入职':'离职'));
+    return `<div class="ev t-${e.type}" data-id="${e.id}">
+      <div class="row1"><span class="date">${e.date}</span><span class="tag t-${e.type}">${t.label}</span>${warnTag}</div>
+      <div class="title">${e.name} ${actLabel}</div>
+      <div class="desc">${e.dept}</div>
+      <div class="foot">${srcList}<span class="conf">${confLabel(e.conf)}</span><span class="st ${e.status}">${ST_LABEL[e.status]||e.status}</span></div>
+      <div class="ev-detail">
+        <div class="row"><span class="k">职位</span>${e.dept}</div>
+        <div class="row"><span class="k">原文摘要</span>${e.note || '—'}</div>
+        <div class="row" style="margin-top:8px"><span class="k">标注</span>
+          <button class="btn ok" data-act="confirmed" data-id="${e.id}">✓ 已核实</button>
+          <button class="btn" data-act="review" data-id="${e.id}">待核实</button>
+          <button class="btn danger" data-act="rejected" data-id="${e.id}">✗ 错误数据</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ============ 交互 ============ */
+function bindEvents(){
+  document.getElementById('filterBox').addEventListener('click', e => {
+    const chip = e.target.closest('.chip');
+    if(!chip) return;
+    const g = chip.dataset.group, k = chip.dataset.key;
+    if(filter[g] === k) return;
+    filter[g] = k;
+    renderFilters(); renderTimeline();
+  });
+  document.getElementById('tlBox').addEventListener('click', e => {
+    const btn = e.target.closest('.btn');
+    if(btn){
+      const id = Number(btn.dataset.id), act = btn.dataset.act;
+      const ev = events.find(x => x.id === id);
+      if(ev){ ev.status = act; saveStatus(); renderTimeline(); }
+      return;
+    }
+    const card = e.target.closest('.ev');
+    if(card){
+      const wasOpen = card.classList.contains('open');
+      document.querySelectorAll('.ev.open').forEach(x=>x.classList.remove('open'));
+      if(!wasOpen) card.classList.add('open');
+    }
+  });
+}
+function saveStatus(){
+  const m = {};
+  events.forEach(e => { if(e.status && e.status !== 'auto') m[e.id] = e.status; });
+  localStorage.setItem(STORE_KEY, JSON.stringify(m));
+}
+
+load();
+</script>
+</body>
+</html>
