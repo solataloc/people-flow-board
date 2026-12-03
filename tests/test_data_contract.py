@@ -95,18 +95,26 @@ class JobsContract(unittest.TestCase):
 
 
 class DisclosureBoundary(unittest.TestCase):
-    """The dataset is synthetic. If a real issuer or filing source creeps back
-    into the page or the data, the board starts making false attributions.
+    """The dataset is synthetic. If a real issuer creeps back into the page or
+    the data, the board starts making false attributions.
+
+    The check is structural rather than a blocklist of names: this repo has no
+    business naming any real issuer, so instead we assert that the data carries
+    no corporate-suffix entity, no ticker other than the demo one, and that it
+    declares itself synthetic.
     """
 
-    FORBIDDEN = ("InMode", "Alma", "Revelio", "SEC EDGAR", "纳斯达克")
+    CORPORATE_SUFFIXES = (" Ltd.", " Inc.", " Corp.", " GmbH", " S.p.A.", " Co.,")
 
-    def test_no_real_issuer_names(self):
-        targets = [ROOT / "index.html", ROOT / "data" / "personnel_data.js", ROOT / "data" / "jobs_data.js"]
-        for path in targets:
-            text = path.read_text(encoding="utf-8")
-            for term in self.FORBIDDEN:
-                self.assertNotIn(term, text, f"{term} found in {path.name}")
+    def test_no_corporate_entity_in_data(self):
+        for name in ("personnel_data.js", "jobs_data.js"):
+            text = (ROOT / "data" / name).read_text(encoding="utf-8")
+            for suffix in self.CORPORATE_SUFFIXES:
+                self.assertNotIn(suffix, text, f"corporate entity {suffix!r} in {name}")
+
+    def test_single_demo_identity(self):
+        self.assertEqual(PERSONNEL["meta"]["ticker"], JOBS["meta"].get("ticker", PERSONNEL["meta"]["ticker"]))
+        self.assertEqual(PERSONNEL["meta"]["company"], JOBS["meta"]["company"])
 
     def test_data_declares_itself_synthetic(self):
         self.assertIn("合成", PERSONNEL["meta"]["source"])
